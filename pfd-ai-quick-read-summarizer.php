@@ -3,7 +3,7 @@
  * Plugin Name:       PFD AI Quick Read Summarizer
  * Plugin URI:        https://wordpress.org/plugins/pfd-ai-quick-read-summarizer/
  * Description:       Adds a "Quick Read" button to posts that generates and displays an AI-powered summary of your articles.
- * Version:           1.0.0
+ * Version:           1.0.1
  * Requires at least: 5.0
  * Tested up to:      6.8
  * Author:            PFD AI (paidfreedroid.com)
@@ -70,8 +70,8 @@ function pfd_aias_settings_page_html() {
 // === 2. ENQUEUE ASSETS ===
 function pfd_aias_enqueue_frontend_assets() {
     if (is_single()) {
-        wp_enqueue_style('pfd-aias-style', plugin_dir_url(__FILE__) . 'assets/pfd-aias-style.css', [], '1.0.0');
-        wp_enqueue_script('pfd-aias-script', plugin_dir_url(__FILE__) . 'assets/pfd-aias-script.js', ['jquery'], '1.0.0', true);
+        wp_enqueue_style('pfd-aias-style', plugin_dir_url(__FILE__) . 'assets/pfd-aias-style.css', [], '1.0.1');
+        wp_enqueue_script('pfd-aias-script', plugin_dir_url(__FILE__) . 'assets/pfd-aias-script.js', ['jquery'], '1.0.1', true);
         wp_localize_script('pfd-aias-script', 'pfd_aias_ajax_obj', [
             'ajax_url' => admin_url('admin-ajax.php'),
             'nonce'    => wp_create_nonce('pfd_aias_nonce')
@@ -82,7 +82,7 @@ add_action('wp_enqueue_scripts', 'pfd_aias_enqueue_frontend_assets');
 
 function pfd_aias_enqueue_admin_assets($hook) {
     if ($hook === 'settings_page_pfd_ai_summarizer') {
-        wp_enqueue_style('pfd-aias-admin-style', plugin_dir_url(__FILE__) . 'assets/pfd-aias-style.css', [], '1.0.0');
+        wp_enqueue_style('pfd-aias-admin-style', plugin_dir_url(__FILE__) . 'assets/pfd-aias-style.css', [], '1.0.1');
     }
 }
 add_action('admin_enqueue_scripts', 'pfd_aias_enqueue_admin_assets');
@@ -159,7 +159,9 @@ function pfd_aias_get_summary_ajax_handler() {
     $post_content = wp_strip_all_tags(strip_shortcodes($post->post_content));
     $post_title = $post->post_title;
 
-    $api_url = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash-latest:generateContent?key=' . $api_key;
+    // FIXED: Changed gemini-1.5-flash-latest to the more stable gemini-pro model name
+    $api_url = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-pro:generateContent?key=' . $api_key;
+    
     $prompt = "Summarize the following article titled '{$post_title}' in a few concise bullet points for a 'Quick Read' section. Be informative and easy to understand. Use double asterisks (**) for bolding important phrases. Format the output as a simple list with each point starting with a hyphen (-). Here is the article content:\n\n{$post_content}";
 
     $payload = [
