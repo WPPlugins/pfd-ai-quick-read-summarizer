@@ -3,7 +3,7 @@
  * Plugin Name:       PFD AI Quick Read Summarizer - Fast Article TL;DR, Key Takeaways & Post Summaries
  * Plugin URI:        https://wordpress.org/plugins/pfd-ai-quick-read-summarizer/
  * Description:       Instantly adds an interactive, high-engagement AI Quick Read / Key Takeaways box to posts and pages using Google Gemini AI. Boost dwell time and SEO.
- * Version:           1.1.4
+ * Version:           1.1.5
  * Requires at least: 6.0
  * Tested up to:      7.1
  * Requires PHP:      7.4
@@ -18,7 +18,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('PFD_AIAS_VERSION', '1.1.4');
+define('PFD_AIAS_VERSION', '1.1.5');
 define('PFD_AIAS_PLUGIN_DIR', plugin_dir_path(__FILE__));
 define('PFD_AIAS_PLUGIN_URL', plugin_dir_url(__FILE__));
 define('PFD_AIAS_CACHE_KEY', '_pfd_aias_summary_v1_raw');
@@ -335,6 +335,11 @@ function pfd_aias_enqueue_frontend_assets() {
         return;
     }
 
+    $post_id = get_the_ID();
+    if (get_post_meta($post_id, '_pfd_aias_disable_summary', true)) {
+        return;
+    }
+
     $selected_ptypes = (array) get_option('pfd_aias_post_types', ['post']);
     if (!in_array(get_post_type(), $selected_ptypes, true)) {
         return;
@@ -346,7 +351,7 @@ function pfd_aias_enqueue_frontend_assets() {
 
     wp_enqueue_style('pfd-aias-style', PFD_AIAS_PLUGIN_URL . 'assets/pfd-aias-style.css', [], $cache_ver);
 
-        // Critical contrast inline styles matching Jannah, Astra, Divi, WP Dark Mode, and dynamic luminance (.pfd-is-dark)
+    // Critical contrast inline styles matching dynamic luminance & themes
     $critical_css = ":root { --pfd-accent: " . esc_attr($accent_color) . "; } "
         . ".pfd-theme-auto { background-color: #f8fafc !important; border: 1px solid #e2e8f0 !important; color: #1e293b !important; } "
         . ".pfd-theme-auto .pfd-ai-button-text { color: #0f172a !important; font-weight: 700 !important; } "
@@ -373,15 +378,65 @@ function pfd_aias_enqueue_frontend_assets() {
 }
 add_action('wp_enqueue_scripts', 'pfd_aias_enqueue_frontend_assets');
 
+// Enqueue Admin Scripts & Styles (Settings Page & Gutenberg/Classic Post Editor)
 function pfd_aias_enqueue_admin_assets($hook) {
     if ($hook === 'settings_page_pfd_ai_summarizer') {
         wp_enqueue_style('pfd-aias-admin-style', PFD_AIAS_PLUGIN_URL . 'assets/pfd-aias-style.css', [], PFD_AIAS_VERSION);
+        return;
+    }
+
+    if (in_array($hook, ['post.php', 'post-new.php'], true)) {
+        $screen = get_current_screen();
+        $selected_ptypes = (array) get_option('pfd_aias_post_types', ['post']);
+
+        if ($screen && in_array($screen->post_type, $selected_ptypes, true)) {
+            global $post;
+            $post_id       = $post ? $post->ID : 0;
+            $cached_points = $post_id ? get_post_meta($post_id, PFD_AIAS_CACHE_KEY, true) : [];
+            $generated_at  = $post_id ? get_post_meta($post_id, '_pfd_aias_generated_at', true) : 0;
+            $is_disabled   = $post_id ? (bool) get_post_meta($post_id, '_pfd_aias_disable_summary', true) : false;
+            $time_ago      = $generated_at ? human_time_diff($generated_at, time()) . ' ago' : '';
+
+            wp_enqueue_style(
+                'pfd-aias-admin-editor-css',
+                PFD_AIAS_PLUGIN_URL . 'assets/pfd-aias-admin.css',
+                [],
+                PFD_AIAS_VERSION
+            );
+
+            $deps = ['jquery'];
+            if (wp_script_is('wp-edit-post', 'registered')) {
+                $deps = array_merge($deps, ['wp-plugins', 'wp-edit-post', 'wp-element', 'wp-components', 'wp-data']);
+            }
+
+            wp_enqueue_script(
+                'pfd-aias-admin-editor-js',
+                PFD_AIAS_PLUGIN_URL . 'assets/pfd-aias-admin-editor.js',
+                $deps,
+                PFD_AIAS_VERSION,
+                true
+            );
+
+            wp_localize_script('pfd-aias-admin-editor-js', 'pfd_aias_admin', [
+                'ajax_url'    => admin_url('admin-ajax.php'),
+                'nonce'       => wp_create_nonce('pfd_aias_admin_nonce'),
+                'post_id'     => $post_id,
+                'cached'      => is_array($cached_points) ? $cached_points : [],
+                'time_ago'    => $time_ago,
+                'is_disabled' => $is_disabled,
+                'has_api_key' => !empty(get_option('pfd_aias_gemini_api_key', '')),
+            ]);
+        }
     }
 }
 add_action('admin_enqueue_scripts', 'pfd_aias_enqueue_admin_assets');
 
 // === 4. FRONTEND HTML BUILDER ===
 function pfd_aias_render_summary_container($post_id) {
+    if (get_post_meta($post_id, '_pfd_aias_disable_summary', true)) {
+        return '';
+    }
+
     $api_key = get_option('pfd_aias_gemini_api_key', '');
     if (empty($api_key)) {
         if (current_user_can('manage_options')) {
@@ -447,6 +502,11 @@ function pfd_aias_filter_content($content) {
         return $content;
     }
 
+    $post_id = get_the_ID();
+    if (get_post_meta($post_id, '_pfd_aias_disable_summary', true)) {
+        return $content;
+    }
+
     $selected_ptypes = (array) get_option('pfd_aias_post_types', ['post']);
     if (!in_array(get_post_type(), $selected_ptypes, true)) {
         return $content;
@@ -457,7 +517,7 @@ function pfd_aias_filter_content($content) {
         return $content;
     }
 
-    $summary_box = pfd_aias_render_summary_container(get_the_ID());
+    $summary_box = pfd_aias_render_summary_container($post_id);
 
     if ($placement === 'after_first_p') {
         $p_pos = strpos($content, '</p>');
@@ -479,28 +539,43 @@ function pfd_aias_shortcode($atts) {
     if (!$post_id) {
         return '';
     }
+    if (get_post_meta($post_id, '_pfd_aias_disable_summary', true)) {
+        return '';
+    }
     return pfd_aias_render_summary_container($post_id);
 }
 add_shortcode('pfd_quick_read', 'pfd_aias_shortcode');
 add_shortcode('pfd_ai_summarizer', 'pfd_aias_shortcode');
 
 // === 6. GEMINI CORE API CALL FUNCTION ===
-function pfd_aias_generate_summary_for_post($post_id) {
+function pfd_aias_generate_summary_for_post($post_id, $custom_content = '', $custom_title = '') {
     $api_key = get_option('pfd_aias_gemini_api_key', '');
     if (empty($api_key)) {
         return new WP_Error('missing_key', 'Gemini API key is not configured in settings.');
     }
 
     $post = get_post($post_id);
-    if (!$post) {
-        return new WP_Error('invalid_post', 'Post not found.');
+
+    if (!empty($custom_content)) {
+        $post_content = wp_strip_all_tags(strip_shortcodes($custom_content));
+    } elseif ($post) {
+        $post_content = wp_strip_all_tags(strip_shortcodes($post->post_content));
+    } else {
+        $post_content = '';
     }
 
-    $post_content = wp_strip_all_tags(strip_shortcodes($post->post_content));
-    $post_title   = $post->post_title;
+    if (!empty($custom_title)) {
+        $post_title = $custom_title;
+    } elseif ($post) {
+        $post_title = $post->post_title;
+    } else {
+        $post_title = 'Article';
+    }
 
-    if (empty($post_content)) {
-        return new WP_Error('empty_content', 'This post does not have enough text content to summarize.');
+    $post_content = trim(preg_replace('/\s+/', ' ', $post_content));
+
+    if (empty($post_content) || strlen($post_content) < 50) {
+        return new WP_Error('empty_content', 'This post does not have enough text content to summarize. Please write at least 50 words.');
     }
 
     // Model selection
@@ -546,7 +621,7 @@ function pfd_aias_generate_summary_for_post($post_id) {
         ]
     ];
 
-    // Automatic fallback cascade: if selected model has high demand or throttles, fallback to gemini-1.5-flash
+    // Automatic fallback cascade: fallback to gemini-1.5-flash if needed
     $models_to_try = [$model_name];
     if ($model_name !== 'gemini-1.5-flash') {
         $models_to_try[] = 'gemini-1.5-flash';
@@ -587,6 +662,7 @@ function pfd_aias_generate_summary_for_post($post_id) {
     if (empty($summary_text)) {
         return new WP_Error('api_error', 'Gemini API Error: ' . ($last_err_msg ?: 'Could not generate summary candidate.'));
     }
+
     $lines = explode("\n", $summary_text);
     $cleaned_lines = [];
 
@@ -610,7 +686,7 @@ function pfd_aias_generate_summary_for_post($post_id) {
     return $cleaned_lines;
 }
 
-// === 7. AJAX HANDLER (CACHE-AWARE & ROBUST) ===
+// === 7. FRONTEND AJAX HANDLER ===
 function pfd_aias_get_summary_ajax_handler() {
     $post_id = isset($_POST['post_id']) ? intval($_POST['post_id']) : 0;
     if (!$post_id) {
@@ -618,15 +694,14 @@ function pfd_aias_get_summary_ajax_handler() {
         return;
     }
 
-    // 1. If summary is ALREADY cached in post meta, serve immediately!
-    // No nonce failure on cached HTML pages (resolves WP Rocket / LiteSpeed nonce expiry bug)
+    // If summary is ALREADY cached in post meta, serve immediately
     $cached_summary = get_post_meta($post_id, PFD_AIAS_CACHE_KEY, true);
     if (!empty($cached_summary) && is_array($cached_summary)) {
         wp_send_json_success($cached_summary);
         return;
     }
 
-    // 2. Fresh generation rate-limiting & nonce check
+    // Rate limiting & nonce check for fresh public generation
     $can_edit = current_user_can('edit_post', $post_id);
     if (!$can_edit) {
         $nonce_valid = check_ajax_referer('pfd_aias_nonce', 'security', false);
@@ -635,7 +710,6 @@ function pfd_aias_get_summary_ajax_handler() {
             return;
         }
 
-        // Transient rate limiter: max 6 requests per minute per IP to protect Gemini quota
         $client_ip = sanitize_text_field($_SERVER['REMOTE_ADDR'] ?? '0.0.0.0');
         $rate_key  = 'pfd_aias_rate_' . md5($client_ip);
         $attempts  = (int) get_transient($rate_key);
@@ -657,50 +731,171 @@ function pfd_aias_get_summary_ajax_handler() {
 add_action('wp_ajax_pfd_aias_get_summary', 'pfd_aias_get_summary_ajax_handler');
 add_action('wp_ajax_nopriv_pfd_aias_get_summary', 'pfd_aias_get_summary_ajax_handler');
 
-// === 8. POST EDITOR SIDEBAR METABOX ===
-function pfd_aias_register_post_metabox() {
+// === 8. ADMIN POST EDITOR METABOX (CLASSIC EDITOR FALLBACK) ===
+function pfd_aias_register_post_metabox($post_type, $post = null) {
+    if (!$post && isset($GLOBALS['post'])) {
+        $post = $GLOBALS['post'];
+    }
+
+    // In Gutenberg Block Editor, the native Document Setting Panel handles this. Skip legacy metabox to prevent duplicate box.
+    if (function_exists('use_block_editor_for_post') && $post && use_block_editor_for_post($post)) {
+        return;
+    }
+
     $selected_ptypes = (array) get_option('pfd_aias_post_types', ['post']);
-    foreach ($selected_ptypes as $ptype) {
+    if (in_array($post_type, $selected_ptypes, true)) {
         add_meta_box(
             'pfd_aias_post_meta',
-            'PFD AI Quick Read Summary',
+            '⚡ PFD AI Quick Read Summary',
             'pfd_aias_render_post_metabox',
-            $ptype,
+            $post_type,
             'side',
-            'default'
+            'high'
         );
     }
 }
-add_action('add_meta_boxes', 'pfd_aias_register_post_metabox');
+add_action('add_meta_boxes', 'pfd_aias_register_post_metabox', 10, 2);
 
 function pfd_aias_render_post_metabox($post) {
-    wp_nonce_field('pfd_aias_metabox_action', 'pfd_aias_metabox_nonce');
-    $cached = get_post_meta($post->ID, PFD_AIAS_CACHE_KEY, true);
-    $time   = get_post_meta($post->ID, '_pfd_aias_generated_at', true);
+    wp_nonce_field('pfd_aias_admin_nonce', 'pfd_aias_metabox_nonce');
+    $cached   = get_post_meta($post->ID, PFD_AIAS_CACHE_KEY, true);
+    $time     = get_post_meta($post->ID, '_pfd_aias_generated_at', true);
+    $disabled = (bool) get_post_meta($post->ID, '_pfd_aias_disable_summary', true);
+    $time_ago = $time ? human_time_diff($time, time()) . ' ago' : '';
     ?>
-    <div class="pfd-metabox-wrapper">
+    <div id="pfd-aias-metabox-root" class="pfd-metabox-wrapper" data-post-id="<?php echo esc_attr($post->ID); ?>">
         <?php if (!empty($cached) && is_array($cached)): ?>
-            <p style="color: #10b981; font-weight: 600; margin-bottom: 5px;">✓ Summary Cached (<?php echo count($cached); ?> points)</p>
-            <?php if ($time): ?>
-                <p style="font-size: 11px; color: #64748b; margin-top: 0;">Generated: <?php echo esc_html(human_time_diff($time, time()) . ' ago'); ?></p>
+            <div class="pfd-admin-status-badge pfd-status-cached">✓ Summary Cached (<?php echo count($cached); ?> points)</div>
+            <?php if ($time_ago): ?>
+                <p class="pfd-admin-meta-time">Generated: <?php echo esc_html($time_ago); ?></p>
             <?php endif; ?>
-            <ol style="font-size: 12px; padding-left: 18px; margin: 8px 0; color: #334155;">
+            <ol class="pfd-admin-points-list">
                 <?php foreach ($cached as $point): ?>
-                    <li style="margin-bottom: 4px;"><?php echo wp_kses_post($point); ?></li>
+                    <li><?php echo wp_kses_post($point); ?></li>
                 <?php endforeach; ?>
             </ol>
-            <div style="margin-top: 10px; display: flex; gap: 8px;">
-                <button type="submit" name="pfd_aias_clear_cache" value="1" class="button button-secondary" style="font-size: 11px;">Clear Cache</button>
-                <button type="submit" name="pfd_aias_force_regen" value="1" class="button button-primary" style="font-size: 11px;">Regenerate</button>
+            <div class="pfd-admin-btn-row">
+                <button type="button" class="button pfd-admin-btn pfd-admin-btn-primary" id="pfd-metabox-regen-btn">🔄 Regenerate</button>
+                <button type="button" class="button pfd-admin-btn pfd-admin-btn-secondary" id="pfd-metabox-edit-btn">✏️ Edit</button>
+                <button type="button" class="button pfd-admin-btn pfd-admin-btn-danger" id="pfd-metabox-clear-btn">🗑️ Clear Cache</button>
             </div>
         <?php else: ?>
-            <p style="color: #64748b; font-size: 12px;">No summary generated for this post yet.</p>
-            <button type="submit" name="pfd_aias_force_regen" value="1" class="button button-primary" style="width: 100%;">Generate Summary Now</button>
+            <div class="pfd-admin-status-badge pfd-status-empty">⚡ No Summary Cached</div>
+            <p style="color:#64748b; font-size:12px; margin: 6px 0 10px 0;">Generate instant AI key takeaways with Google Gemini.</p>
+            <button type="button" class="button button-primary pfd-admin-btn pfd-admin-btn-primary" id="pfd-metabox-generate-btn" style="width:100%; justify-content:center;">⚡ Generate Summary Now</button>
         <?php endif; ?>
+        <div class="pfd-admin-toggle-row">
+            <label><input type="checkbox" id="pfd-metabox-disable-chk" <?php checked($disabled, true); ?>> Disable summary on this post</label>
+        </div>
     </div>
     <?php
 }
 
+// === 9. ADMIN AJAX HANDLERS (GUTENBERG & METABOX REAL-TIME ASYNC) ===
+function pfd_aias_admin_generate_ajax_handler() {
+    check_ajax_referer('pfd_aias_admin_nonce', 'security');
+
+    $post_id = isset($_POST['post_id']) ? intval($_POST['post_id']) : 0;
+    if (!$post_id || !current_user_can('edit_post', $post_id)) {
+        wp_send_json_error(['message' => 'Unauthorized or invalid post ID.']);
+        return;
+    }
+
+    $custom_content = isset($_POST['content']) ? wp_kses_post($_POST['content']) : '';
+    $custom_title   = isset($_POST['title']) ? sanitize_text_field($_POST['title']) : '';
+
+    $summary = pfd_aias_generate_summary_for_post($post_id, $custom_content, $custom_title);
+    if (is_wp_error($summary)) {
+        wp_send_json_error(['message' => $summary->get_error_message()]);
+        return;
+    }
+
+    $time = get_post_meta($post_id, '_pfd_aias_generated_at', true);
+    $time_ago = $time ? human_time_diff($time, time()) . ' ago' : 'just now';
+
+    wp_send_json_success([
+        'points'   => $summary,
+        'count'    => count($summary),
+        'time_ago' => $time_ago,
+        'message'  => 'Summary generated and cached successfully.'
+    ]);
+}
+add_action('wp_ajax_pfd_aias_admin_generate', 'pfd_aias_admin_generate_ajax_handler');
+
+function pfd_aias_admin_clear_cache_ajax_handler() {
+    check_ajax_referer('pfd_aias_admin_nonce', 'security');
+
+    $post_id = isset($_POST['post_id']) ? intval($_POST['post_id']) : 0;
+    if (!$post_id || !current_user_can('edit_post', $post_id)) {
+        wp_send_json_error(['message' => 'Unauthorized or invalid post ID.']);
+        return;
+    }
+
+    delete_post_meta($post_id, PFD_AIAS_CACHE_KEY);
+    delete_post_meta($post_id, '_pfd_aias_generated_at');
+
+    wp_send_json_success(['message' => 'Cache cleared successfully.']);
+}
+add_action('wp_ajax_pfd_aias_admin_clear_cache', 'pfd_aias_admin_clear_cache_ajax_handler');
+
+function pfd_aias_admin_save_points_ajax_handler() {
+    check_ajax_referer('pfd_aias_admin_nonce', 'security');
+
+    $post_id = isset($_POST['post_id']) ? intval($_POST['post_id']) : 0;
+    if (!$post_id || !current_user_can('edit_post', $post_id)) {
+        wp_send_json_error(['message' => 'Unauthorized or invalid post ID.']);
+        return;
+    }
+
+    $raw_points = isset($_POST['points']) ? (array)$_POST['points'] : [];
+    $cleaned_lines = [];
+    foreach ($raw_points as $point) {
+        $point = trim(wp_kses_post($point));
+        if (!empty($point)) {
+            $cleaned_lines[] = $point;
+        }
+    }
+
+    if (empty($cleaned_lines)) {
+        delete_post_meta($post_id, PFD_AIAS_CACHE_KEY);
+        delete_post_meta($post_id, '_pfd_aias_generated_at');
+    } else {
+        update_post_meta($post_id, PFD_AIAS_CACHE_KEY, $cleaned_lines);
+        update_post_meta($post_id, '_pfd_aias_generated_at', time());
+    }
+
+    wp_send_json_success([
+        'points'  => $cleaned_lines,
+        'count'   => count($cleaned_lines),
+        'message' => 'Summary points saved successfully.'
+    ]);
+}
+add_action('wp_ajax_pfd_aias_admin_save_points', 'pfd_aias_admin_save_points_ajax_handler');
+
+function pfd_aias_admin_toggle_disable_ajax_handler() {
+    check_ajax_referer('pfd_aias_admin_nonce', 'security');
+
+    $post_id = isset($_POST['post_id']) ? intval($_POST['post_id']) : 0;
+    if (!$post_id || !current_user_can('edit_post', $post_id)) {
+        wp_send_json_error(['message' => 'Unauthorized or invalid post ID.']);
+        return;
+    }
+
+    $disable = !empty($_POST['disable']) ? 1 : 0;
+    if ($disable) {
+        update_post_meta($post_id, '_pfd_aias_disable_summary', 1);
+    } else {
+        delete_post_meta($post_id, '_pfd_aias_disable_summary');
+    }
+
+    wp_send_json_success([
+        'disabled' => (bool)$disable,
+        'message'  => $disable ? 'AI summary disabled on this post.' : 'AI summary enabled on this post.'
+    ]);
+}
+add_action('wp_ajax_pfd_aias_admin_toggle_disable', 'pfd_aias_admin_toggle_disable_ajax_handler');
+
+// === 10. AUTO PRE-GENERATION ON PUBLISH ===
 function pfd_aias_save_post_handler($post_id, $post, $update) {
     if (defined('DOING_AUTOSAVE') && DOING_AUTOSAVE) {
         return;
@@ -709,25 +904,7 @@ function pfd_aias_save_post_handler($post_id, $post, $update) {
         return;
     }
 
-    // Verify metabox security nonce if manual button was clicked
-    if (isset($_POST['pfd_aias_clear_cache']) || isset($_POST['pfd_aias_force_regen'])) {
-        if (!isset($_POST['pfd_aias_metabox_nonce']) || !wp_verify_nonce($_POST['pfd_aias_metabox_nonce'], 'pfd_aias_metabox_action')) {
-            return;
-        }
-    }
-
-    if (isset($_POST['pfd_aias_clear_cache'])) {
-        delete_post_meta($post_id, PFD_AIAS_CACHE_KEY);
-        delete_post_meta($post_id, '_pfd_aias_generated_at');
-        return;
-    }
-
-    if (isset($_POST['pfd_aias_force_regen'])) {
-        pfd_aias_generate_summary_for_post($post_id);
-        return;
-    }
-
-    // Auto Pre-generation on publish/update if enabled
+    // Auto Pre-generation on publish/update if enabled in settings
     $auto_pregen = get_option('pfd_aias_auto_pregenerate', 0);
     if ($auto_pregen && $post->post_status === 'publish') {
         $existing = get_post_meta($post_id, PFD_AIAS_CACHE_KEY, true);

@@ -5,7 +5,7 @@ Tags: ai summary, summarizer, tldr, gemini ai, key takeaways
 Requires at least: 6.0
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.1.4
+Stable tag: 1.1.5
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -73,6 +73,15 @@ No. Only the public title and text of the article being summarized are sent to t
 4. The Post Editor sidebar metabox for one-click cache clearing and re-generation.
 
 == Changelog ==
+
+= 1.1.5 =
+* Fix: Full native Gutenberg Block Editor support with an interactive Document Setting Panel in the Post sidebar.
+* Fix: Replaced static form submission in post editor with real-time AJAX for 1-click summary generation, instant re-generation, and cache clearing without page reloads.
+* Feature: Ability to generate summaries directly from unsaved drafts in the Gutenberg editor.
+* Feature: Added inline takeaway editor allowing authors to review, edit, and fine-tune bullet points before publishing.
+* Feature: Added post-level toggle to selectively disable AI summaries on specific posts or pages.
+* Enhancement: Added modern status badges, responsive styling, and loading states in both Gutenberg sidebar and classic metabox.
+
 
 = 1.1.4 =
 * NEW: Added the original signature "PFD Original Classic" theme (#1A1A1A Obsidian with purple-to-cyan neon gradient border and glowing bullet points) back to the Card Theme presets.
