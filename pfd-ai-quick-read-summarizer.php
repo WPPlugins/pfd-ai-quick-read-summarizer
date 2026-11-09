@@ -3,7 +3,7 @@
  * Plugin Name:       PFD AI Quick Read Summarizer - Fast Article TL;DR, Key Takeaways & Post Summaries
  * Plugin URI:        https://wordpress.org/plugins/pfd-ai-quick-read-summarizer/
  * Description:       Instantly adds an interactive, high-engagement AI Quick Read / Key Takeaways box to posts and pages using Google Gemini AI. Boost dwell time and SEO.
- * Version:           1.1.6
+ * Version:           1.1.7
  * Requires at least: 6.0
  * Tested up to:      7.1
  * Requires PHP:      7.4
@@ -18,7 +18,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('PFD_AIAS_VERSION', '1.1.6');
+define('PFD_AIAS_VERSION', '1.1.7');
 define('PFD_AIAS_PLUGIN_DIR', plugin_dir_path(__FILE__));
 define('PFD_AIAS_PLUGIN_URL', plugin_dir_url(__FILE__));
 define('PFD_AIAS_CACHE_KEY', '_pfd_aias_summary_v1_raw');
@@ -324,7 +324,7 @@ function pfd_aias_settings_page_html() {
                     </div>
                     <div class="pfd-card-body">
                         <p>Loving the plugin? Support our development by leaving a 5-star review on WordPress.org!</p>
-                        <a href="https://wordpress.org/support/plugin/pfd-ai-quick-read-summarizer/reviews/" target="_blank" class="button button-primary pfd-full-btn" rel="noopener">Leave a 5-Star Review</a>
+                        <a href="https://wordpress.org/support/plugin/pfd-ai-quick-read-summarizer/reviews/#new-post" target="_blank" class="button button-primary pfd-full-btn" rel="noopener">Leave a 5-Star Review</a>
                     </div>
                 </div>
             </div>
@@ -708,6 +708,10 @@ function pfd_aias_generate_summary_for_post($post_id, $custom_content = '', $cus
     update_post_meta($post_id, PFD_AIAS_CACHE_KEY, $cleaned_lines);
     update_post_meta($post_id, '_pfd_aias_generated_at', time());
 
+    // Track successful generations for milestone review prompt
+    $summary_count = (int) get_option('pfd_aias_summary_count', 0);
+    update_option('pfd_aias_summary_count', $summary_count + 1);
+
     return $cleaned_lines;
 }
 
@@ -939,3 +943,135 @@ function pfd_aias_save_post_handler($post_id, $post, $update) {
     }
 }
 add_action('save_post', 'pfd_aias_save_post_handler', 10, 3);
+
+// === 10. MILESTONE REVIEW NOTICE (100% WORDPRESS.ORG COMPLIANT) ===
+
+/**
+ * Display a polite, dismissible review prompt after generating 5+ summaries.
+ * Strictly adheres to WordPress.org Guideline 11:
+ * - Scoped to post editor and plugin settings page only (never global spam).
+ * - Fully dismissible with permanent database flag (never reappears after dismissal).
+ * - Zero incentive or feature gating (100% voluntary).
+ */
+function pfd_aias_render_review_notice() {
+    if (!current_user_can('manage_options')) {
+        return;
+    }
+
+    $screen = get_current_screen();
+    if (!$screen) {
+        return;
+    }
+
+    // Only render on plugin settings screen or post edit screens
+    $is_settings  = ($screen->id === 'settings_page_pfd_ai_summarizer');
+    $is_post_edit = in_array($screen->base, ['post'], true);
+    if (!$is_settings && !$is_post_edit) {
+        return;
+    }
+
+    // Check permanent dismissal
+    if (get_option('pfd_aias_review_dismissed', 0)) {
+        return;
+    }
+
+    // Check temporary 'Maybe Later' cooldown
+    $dismissed_until = (int) get_option('pfd_aias_review_dismissed_until', 0);
+    if ($dismissed_until && time() < $dismissed_until) {
+        return;
+    }
+
+    // Check milestone: minimum 5 generated summaries
+    $count = (int) get_option('pfd_aias_summary_count', 0);
+    if ($count < 5) {
+        return;
+    }
+
+    $review_url = 'https://wordpress.org/support/plugin/pfd-ai-quick-read-summarizer/reviews/#new-post';
+    $nonce      = wp_create_nonce('pfd_aias_review_notice_nonce');
+    ?>
+    <div id="pfd-aias-review-notice" class="notice notice-info is-dismissible" data-nonce="<?php echo esc_attr($nonce); ?>" style="border-left-color: #4f46e5; padding: 14px 18px; margin-top: 15px; margin-bottom: 20px; border-radius: 4px; box-shadow: 0 1px 3px rgba(0,0,0,0.05); background: #ffffff;">
+        <div style="display: flex; align-items: flex-start; gap: 14px;">
+            <div style="font-size: 28px; line-height: 1; padding-top: 2px;">🎉</div>
+            <div style="flex: 1;">
+                <h3 style="margin: 0 0 6px; font-size: 15px; font-weight: 700; color: #1e293b;">
+                    You've generated <?php echo esc_html($count); ?> AI article summaries with PFD AI Quick Read!
+                </h3>
+                <p style="margin: 0 0 12px; font-size: 13px; color: #475569; line-height: 1.5;">
+                    We hope the plugin is saving you time and keeping your readers engaged. If you're finding it helpful, would you take 30 seconds to drop an honest review on WordPress.org? Your feedback directly helps an indie developer keep this project 100% free and open-source!
+                </p>
+                <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+                    <a href="<?php echo esc_url($review_url); ?>" target="_blank" rel="noopener" class="button button-primary pfd-aias-review-btn" data-action="reviewed" style="background: #4f46e5; border-color: #4338ca; font-weight: 600; padding: 4px 14px; height: auto;">
+                        ⭐⭐⭐⭐⭐ Leave a 5-Star Review
+                    </a>
+                    <button type="button" class="button button-secondary pfd-aias-review-btn" data-action="later" style="font-weight: 500;">
+                        Maybe Later
+                    </button>
+                    <button type="button" class="button-link pfd-aias-review-btn" data-action="dismiss" style="color: #64748b; text-decoration: none; margin-left: 8px; font-size: 12px; cursor: pointer;">
+                        Already did / Don't ask again
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+    <script type="text/javascript">
+    jQuery(document).ready(function($) {
+        function pfdDismissNotice(actionType) {
+            var $notice = $('#pfd-aias-review-notice');
+            var nonce   = $notice.data('nonce');
+            $.post(ajaxurl, {
+                action: 'pfd_aias_dismiss_review_notice',
+                nonce: nonce,
+                dismiss_type: actionType
+            });
+            $notice.fadeTo(200, 0, function() {
+                $(this).slideUp(200, function() {
+                    $(this).remove();
+                });
+            });
+        }
+
+        $(document).on('click', '.pfd-aias-review-btn', function(e) {
+            var action = $(this).data('action');
+            if (action === 'reviewed') {
+                pfdDismissNotice('reviewed');
+            } else {
+                e.preventDefault();
+                pfdDismissNotice(action);
+            }
+        });
+
+        $(document).on('click', '#pfd-aias-review-notice .notice-dismiss', function() {
+            pfdDismissNotice('later');
+        });
+    });
+    </script>
+    <?php
+}
+add_action('admin_notices', 'pfd_aias_render_review_notice');
+
+/**
+ * Handle AJAX dismissal for the milestone review notice.
+ */
+function pfd_aias_dismiss_review_notice_ajax_handler() {
+    check_ajax_referer('pfd_aias_review_notice_nonce', 'nonce');
+
+    if (!current_user_can('manage_options')) {
+        wp_send_json_error(['message' => 'Unauthorized']);
+        return;
+    }
+
+    $dismiss_type = isset($_POST['dismiss_type']) ? sanitize_key($_POST['dismiss_type']) : 'dismiss';
+
+    if ($dismiss_type === 'later') {
+        // Cooldown for 14 days
+        update_option('pfd_aias_review_dismissed_until', time() + (14 * DAY_IN_SECONDS));
+    } else {
+        // 'reviewed' or 'dismiss' permanently dismisses forever
+        update_option('pfd_aias_review_dismissed', 1);
+    }
+
+    wp_send_json_success();
+}
+add_action('wp_ajax_pfd_aias_dismiss_review_notice', 'pfd_aias_dismiss_review_notice_ajax_handler');
+
