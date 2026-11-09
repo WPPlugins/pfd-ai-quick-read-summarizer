@@ -136,7 +136,8 @@ jQuery(document).ready(function($) {
                 for (var i = 0; i < lines.length; i++) {
                     $ul.append('<li>' + lines[i] + '</li>');
                 }
-                var $footer = $('<div class="pfd-ai-summarizer-footer visible"><small>Synthesized with Gemini AI • Cached for instant read</small></div>');
+                var footerHTML = (window.pfd_aias_ajax_obj && window.pfd_aias_ajax_obj.footer_html) ? window.pfd_aias_ajax_obj.footer_html : 'Synthesized with Gemini AI • Powered by <a href="https://wordpress.org/plugins/pfd-ai-quick-read-summarizer/" target="_blank" rel="noopener">PFD AI Quick Read</a>';
+                var $footer = $('<div class="pfd-ai-summarizer-footer visible"><small>' + footerHTML + '</small></div>');
                 $contentArea.append($footer);
             }
         });
@@ -145,7 +146,8 @@ jQuery(document).ready(function($) {
             if (isAborted) return;
 
             if (lineIndex >= lines.length) {
-                var $footer = $('<div class="pfd-ai-summarizer-footer"><small>Synthesized with Gemini AI • Cached for instant read</small></div>');
+                var footerHTML = (window.pfd_aias_ajax_obj && window.pfd_aias_ajax_obj.footer_html) ? window.pfd_aias_ajax_obj.footer_html : 'Synthesized with Gemini AI • Powered by <a href="https://wordpress.org/plugins/pfd-ai-quick-read-summarizer/" target="_blank" rel="noopener">PFD AI Quick Read</a>';
+                var $footer = $('<div class="pfd-ai-summarizer-footer"><small>' + footerHTML + '</small></div>');
                 $contentArea.append($footer);
                 setTimeout(function() {
                     $footer.addClass('visible');

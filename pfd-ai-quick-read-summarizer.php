@@ -3,7 +3,7 @@
  * Plugin Name:       PFD AI Quick Read Summarizer - Fast Article TL;DR, Key Takeaways & Post Summaries
  * Plugin URI:        https://wordpress.org/plugins/pfd-ai-quick-read-summarizer/
  * Description:       Instantly adds an interactive, high-engagement AI Quick Read / Key Takeaways box to posts and pages using Google Gemini AI. Boost dwell time and SEO.
- * Version:           1.1.5
+ * Version:           1.1.6
  * Requires at least: 6.0
  * Tested up to:      7.1
  * Requires PHP:      7.4
@@ -18,7 +18,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('PFD_AIAS_VERSION', '1.1.5');
+define('PFD_AIAS_VERSION', '1.1.6');
 define('PFD_AIAS_PLUGIN_DIR', plugin_dir_path(__FILE__));
 define('PFD_AIAS_PLUGIN_URL', plugin_dir_url(__FILE__));
 define('PFD_AIAS_CACHE_KEY', '_pfd_aias_summary_v1_raw');
@@ -74,6 +74,11 @@ function pfd_aias_register_settings() {
         'sanitize_callback' => 'pfd_aias_sanitize_array',
         'default'           => ['post'],
     ]);
+
+    register_setting('pfd_aias_settings_group', 'pfd_aias_show_credit', [
+        'sanitize_callback' => 'rest_sanitize_boolean',
+        'default'           => 1,
+    ]);
 }
 add_action('admin_init', 'pfd_aias_register_settings');
 
@@ -111,6 +116,7 @@ function pfd_aias_settings_page_html() {
     $placement        = get_option('pfd_aias_placement', 'before_content');
     $auto_pregen      = get_option('pfd_aias_auto_pregenerate', 0);
     $selected_ptypes  = (array) get_option('pfd_aias_post_types', ['post']);
+    $show_credit      = get_option('pfd_aias_show_credit', 1);
     $all_post_types   = get_post_types(['public' => true], 'objects');
     ?>
     <div class="wrap pfd-aias-admin-wrap">
@@ -206,6 +212,16 @@ function pfd_aias_settings_page_html() {
                                     <td>
                                         <input type="text" id="pfd_aias_button_label" name="pfd_aias_button_label" value="<?php echo esc_attr($button_label); ?>" class="regular-text" />
                                         <p class="description">Examples: <em>Show Quick Read</em>, <em>⚡ 30-Second Summary</em>, <em>Key Takeaways</em>.</p>
+                                    </td>
+                                </tr>
+                                <tr valign="top">
+                                    <th scope="row">Credit Attribution</th>
+                                    <td>
+                                        <label>
+                                            <input type="checkbox" name="pfd_aias_show_credit" value="1" <?php checked(1, $show_credit); ?> />
+                                            Display discrete "Powered by PFD AI Quick Read" link in the card footer
+                                        </label>
+                                        <p class="description">Helps support free open-source development. Links to the official WordPress.org plugin page.</p>
                                     </td>
                                 </tr>
                             </table>
@@ -329,6 +345,14 @@ function pfd_aias_settings_page_html() {
     <?php
 }
 
+function pfd_aias_get_footer_html() {
+    $show_credit = get_option('pfd_aias_show_credit', 1);
+    if ($show_credit) {
+        return 'Synthesized with Gemini AI • Powered by <a href="https://wordpress.org/plugins/pfd-ai-quick-read-summarizer/" target="_blank" rel="noopener">PFD AI Quick Read</a>';
+    }
+    return 'Synthesized with Gemini AI • Cached for instant read';
+}
+
 // === 3. ENQUEUE ASSETS ===
 function pfd_aias_enqueue_frontend_assets() {
     if (!is_singular()) {
@@ -372,8 +396,9 @@ function pfd_aias_enqueue_frontend_assets() {
 
     wp_enqueue_script('pfd-aias-script', PFD_AIAS_PLUGIN_URL . 'assets/pfd-aias-script.js', ['jquery'], $cache_ver, true);
     wp_localize_script('pfd-aias-script', 'pfd_aias_ajax_obj', [
-        'ajax_url' => admin_url('admin-ajax.php'),
-        'nonce'    => wp_create_nonce('pfd_aias_nonce'),
+        'ajax_url'    => admin_url('admin-ajax.php'),
+        'nonce'       => wp_create_nonce('pfd_aias_nonce'),
+        'footer_html' => pfd_aias_get_footer_html(),
     ]);
 }
 add_action('wp_enqueue_scripts', 'pfd_aias_enqueue_frontend_assets');
@@ -481,7 +506,7 @@ function pfd_aias_render_summary_container($post_id) {
                     <?php endforeach; ?>
                 </ul>
                 <div class="pfd-ai-summarizer-footer visible">
-                    <small>Synthesized with Gemini AI • Cached for instant read</small>
+                    <small><?php echo wp_kses_post(pfd_aias_get_footer_html()); ?></small>
                 </div>
             <?php else: ?>
                 <div class="pfd-ai-summarizer-loader-wrapper">

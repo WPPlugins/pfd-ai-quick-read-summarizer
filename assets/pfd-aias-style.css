@@ -733,3 +733,15 @@ body.dark-mode .pfd-ai-summarizer-container.pfd-theme-auto .pfd-ai-summarizer-fo
     0%, 80%, 100% { transform: scale(0); }
     40% { transform: scale(1.0); }
 }
+
+.pfd-ai-summarizer-footer a {
+    color: inherit;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    opacity: 0.85;
+    transition: opacity 0.2s ease, color 0.2s ease;
+}
+.pfd-ai-summarizer-footer a:hover {
+    opacity: 1;
+    color: var(--pfd-accent, #6366f1);
+}

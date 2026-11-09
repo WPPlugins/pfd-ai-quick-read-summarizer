@@ -5,7 +5,7 @@ Tags: ai summary, summarizer, tldr, gemini ai, key takeaways
 Requires at least: 6.0
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.1.5
+Stable tag: 1.1.6
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -73,6 +73,12 @@ No. Only the public title and text of the article being summarized are sent to t
 4. The Post Editor sidebar metabox for one-click cache clearing and re-generation.
 
 == Changelog ==
+
+= 1.1.6 =
+* Feature: Added discrete viral attribution link in summary card footer linking to official WordPress.org plugin directory.
+* Feature: Added toggle in Settings > PFD AI Summarizer to allow site owners to easily enable or disable credit attribution.
+* Tweak: Polished footer link typography and accent color hover states across all 5 card themes.
+
 
 = 1.1.5 =
 * Fix: Full native Gutenberg Block Editor support with an interactive Document Setting Panel in the Post sidebar.
