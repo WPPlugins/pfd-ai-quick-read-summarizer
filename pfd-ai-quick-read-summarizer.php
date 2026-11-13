@@ -3,7 +3,7 @@
  * Plugin Name:       PFD AI Quick Read Summarizer - Fast Article TL;DR, Key Takeaways & Post Summaries
  * Plugin URI:        https://wordpress.org/plugins/pfd-ai-quick-read-summarizer/
  * Description:       Instantly adds an interactive, high-engagement AI Quick Read / Key Takeaways box to posts and pages using Google Gemini AI. Boost dwell time and SEO.
- * Version:           1.1.7
+ * Version:           1.1.8
  * Requires at least: 6.0
  * Tested up to:      7.1
  * Requires PHP:      7.4
@@ -18,7 +18,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('PFD_AIAS_VERSION', '1.1.7');
+define('PFD_AIAS_VERSION', '1.1.8');
 define('PFD_AIAS_PLUGIN_DIR', plugin_dir_path(__FILE__));
 define('PFD_AIAS_PLUGIN_URL', plugin_dir_url(__FILE__));
 define('PFD_AIAS_CACHE_KEY', '_pfd_aias_summary_v1_raw');
@@ -225,6 +225,34 @@ function pfd_aias_settings_page_html() {
                                     </td>
                                 </tr>
                             </table>
+
+                            <!-- Live Interactive Theme Preview -->
+                            <div style="margin-top: 20px; padding: 18px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px;">
+                                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+                                    <span style="font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: #64748b;">Live Theme Preview (Instant Interactive Demo)</span>
+                                    <span style="font-size: 11px; color: #94a3b8;">Click button to toggle</span>
+                                </div>
+                                <div id="pfd-preview-card" style="border: 1px solid #e2e8f0; border-radius: 8px; background: #ffffff; padding: 14px 18px; box-shadow: 0 1px 3px rgba(0,0,0,0.04);">
+                                    <div style="display: flex; align-items: center; justify-content: space-between; cursor: pointer;" id="pfd-preview-toggle">
+                                        <div style="display: flex; align-items: center; gap: 8px;">
+                                            <span style="display: inline-block; width: 14px; height: 14px; background: #6366f1; border-radius: 50%;" id="pfd-preview-dot"></span>
+                                            <strong id="pfd-preview-btn-text" style="font-size: 14px; color: #1e293b;"><?php echo esc_html($button_label ?: 'Show Quick Read'); ?></strong>
+                                        </div>
+                                        <span id="pfd-preview-arrow" style="font-size: 12px; color: #64748b;">&#9660;</span>
+                                    </div>
+                                    <div id="pfd-preview-body" style="margin-top: 12px; padding-top: 12px; border-top: 1px solid #f1f5f9; display: block;">
+                                        <div style="display: inline-block; font-size: 11px; font-weight: 700; text-transform: uppercase; padding: 2px 6px; border-radius: 4px; background: #f1f5f9; color: #475569; margin-bottom: 8px;">Key Takeaways</div>
+                                        <ul style="margin: 0; padding-left: 20px; font-size: 13px; color: #334155; line-height: 1.6;">
+                                            <li><strong>Zero Latency:</strong> Summaries are synthesized once with Gemini 2.5 Flash and cached directly in post meta.</li>
+                                            <li><strong>Gutenberg Sidebar:</strong> Editors can review, edit, or regenerate bullet points before publishing.</li>
+                                            <li><strong>100% Free:</strong> Runs entirely on Google's generous free Gemini API tier with zero monthly fees.</li>
+                                        </ul>
+                                        <div style="margin-top: 10px; font-size: 11px; color: #94a3b8; text-align: right;" id="pfd-preview-footer">
+                                            Synthesized with Gemini AI &bull; Powered by PFD AI Quick Read
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
                         </div>
                     </div>
 
@@ -325,6 +353,9 @@ function pfd_aias_settings_page_html() {
                     <div class="pfd-card-body">
                         <p>Loving the plugin? Support our development by leaving a 5-star review on WordPress.org!</p>
                         <a href="https://wordpress.org/support/plugin/pfd-ai-quick-read-summarizer/reviews/#new-post" target="_blank" class="button button-primary pfd-full-btn" rel="noopener">Leave a 5-Star Review</a>
+                        <p style="margin-top: 14px; margin-bottom: 0; font-size: 13px;">
+                            Need help? <a href="https://paidfreedroid.com/2026/11/how-to-add-ai-article-summaries-to-wordpress.html?utm_source=plugin_admin" target="_blank" rel="noopener" style="font-weight: 600; text-decoration: none;">View Setup Guide & Documentation &rarr;</a>
+                        </p>
                     </div>
                 </div>
             </div>
@@ -340,6 +371,70 @@ function pfd_aias_settings_page_html() {
                 customWrap.style.display = (this.value === 'custom') ? 'block' : 'none';
             });
         }
+
+        // Live Preview Handlers
+        var themeSelect = document.getElementById('pfd_aias_theme_style');
+        var colorInput  = document.getElementById('pfd_aias_accent_color');
+        var labelInput  = document.getElementById('pfd_aias_button_label');
+        var previewCard = document.getElementById('pfd-preview-card');
+        var previewDot  = document.getElementById('pfd-preview-dot');
+        var previewBtn  = document.getElementById('pfd-preview-btn-text');
+        var previewBody = document.getElementById('pfd-preview-body');
+        var previewToggle = document.getElementById('pfd-preview-toggle');
+        var previewArrow = document.getElementById('pfd-preview-arrow');
+
+        function updatePreview() {
+            var theme = themeSelect ? themeSelect.value : 'auto';
+            var color = colorInput ? colorInput.value : '#6366f1';
+            var label = (labelInput && labelInput.value.trim()) ? labelInput.value.trim() : 'Show Quick Read';
+
+            if (previewBtn) previewBtn.textContent = label;
+            if (previewDot) previewDot.style.background = color;
+
+            if (previewCard) {
+                if (theme === 'classic') {
+                    previewCard.style.background = '#1a1a1a';
+                    previewCard.style.color = '#ffffff';
+                    previewCard.style.borderColor = '#06b6d4';
+                    if (previewBtn) previewBtn.style.color = '#ffffff';
+                    if (previewBody) previewBody.style.color = '#cbd5e1';
+                } else if (theme === 'dark') {
+                    previewCard.style.background = '#0f172a';
+                    previewCard.style.color = '#f8fafc';
+                    previewCard.style.borderColor = '#334155';
+                    if (previewBtn) previewBtn.style.color = '#f8fafc';
+                    if (previewBody) previewBody.style.color = '#cbd5e1';
+                } else if (theme === 'minimal') {
+                    previewCard.style.background = '#ffffff';
+                    previewCard.style.border = 'none';
+                    previewCard.style.borderLeft = '4px solid ' + color;
+                    previewCard.style.borderRadius = '0';
+                    if (previewBtn) previewBtn.style.color = '#0f172a';
+                    if (previewBody) previewBody.style.color = '#334155';
+                } else {
+                    // Auto or Light
+                    previewCard.style.background = '#ffffff';
+                    previewCard.style.border = '1px solid #e2e8f0';
+                    previewCard.style.borderRadius = '8px';
+                    if (previewBtn) previewBtn.style.color = '#1e293b';
+                    if (previewBody) previewBody.style.color = '#334155';
+                }
+            }
+        }
+
+        if (themeSelect) themeSelect.addEventListener('change', updatePreview);
+        if (colorInput) colorInput.addEventListener('input', updatePreview);
+        if (labelInput) labelInput.addEventListener('input', updatePreview);
+
+        if (previewToggle && previewBody) {
+            previewToggle.addEventListener('click', function() {
+                var isHidden = previewBody.style.display === 'none';
+                previewBody.style.display = isHidden ? 'block' : 'none';
+                if (previewArrow) previewArrow.innerHTML = isHidden ? '&#9660;' : '&#9650;';
+            });
+        }
+
+        updatePreview();
     });
     </script>
     <?php
@@ -983,7 +1078,7 @@ function pfd_aias_render_review_notice() {
 
     // Check milestone: minimum 5 generated summaries
     $count = (int) get_option('pfd_aias_summary_count', 0);
-    if ($count < 5) {
+    if ($count < 2) {
         return;
     }
 
@@ -1074,4 +1169,68 @@ function pfd_aias_dismiss_review_notice_ajax_handler() {
     wp_send_json_success();
 }
 add_action('wp_ajax_pfd_aias_dismiss_review_notice', 'pfd_aias_dismiss_review_notice_ajax_handler');
+
+// === 11. ACTIVATION QUICK-START GUIDANCE ===
+function pfd_aias_render_activation_notice() {
+    if (!current_user_can('manage_options')) {
+        return;
+    }
+
+    $api_key = get_option('pfd_aias_gemini_api_key', '');
+    if (!empty($api_key)) {
+        return;
+    }
+
+    if (get_option('pfd_aias_welcome_dismissed', 0)) {
+        return;
+    }
+
+    $screen = get_current_screen();
+    if ($screen && $screen->id === 'settings_page_pfd_ai_summarizer') {
+        return;
+    }
+
+    $settings_url  = admin_url('options-general.php?page=pfd_ai_summarizer');
+    $dismiss_nonce = wp_create_nonce('pfd_aias_dismiss_welcome_nonce');
+    ?>
+    <div id="pfd-aias-welcome-notice" class="notice notice-info is-dismissible" data-nonce="<?php echo esc_attr($dismiss_nonce); ?>" style="border-left-color: #4f46e5; padding: 12px 18px; margin-top: 15px; margin-bottom: 15px; border-radius: 4px;">
+        <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;">
+            <div>
+                <p style="font-size: 14px; margin: 0 0 4px; font-weight: 600; color: #1e293b;">
+                    🚀 PFD AI Quick Read is activated!
+                </p>
+                <p style="font-size: 13px; margin: 0; color: #475569;">
+                    Grab your free Google Gemini API key to start generating instant AI article summaries.
+                </p>
+            </div>
+            <div>
+                <a href="<?php echo esc_url($settings_url); ?>" class="button button-primary" style="background: #4f46e5; border-color: #4338ca; font-weight: 600;">
+                    Configure API Key in 30 Seconds &rarr;
+                </a>
+            </div>
+        </div>
+    </div>
+    <script type="text/javascript">
+    jQuery(document).ready(function($) {
+        $(document).on('click', '#pfd-aias-welcome-notice .notice-dismiss', function() {
+            var nonce = $('#pfd-aias-welcome-notice').data('nonce');
+            $.post(ajaxurl, {
+                action: 'pfd_aias_dismiss_welcome_notice',
+                nonce: nonce
+            });
+        });
+    });
+    </script>
+    <?php
+}
+add_action('admin_notices', 'pfd_aias_render_activation_notice');
+
+function pfd_aias_dismiss_welcome_notice_ajax_handler() {
+    check_ajax_referer('pfd_aias_dismiss_welcome_nonce', 'nonce');
+    if (current_user_can('manage_options')) {
+        update_option('pfd_aias_welcome_dismissed', 1);
+    }
+    wp_send_json_success();
+}
+add_action('wp_ajax_pfd_aias_dismiss_welcome_notice', 'pfd_aias_dismiss_welcome_notice_ajax_handler');
 

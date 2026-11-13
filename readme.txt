@@ -1,15 +1,15 @@
 === PFD AI Quick Read Summarizer - Fast Article TL;DR, Key Takeaways & Post Summaries ===
 Contributors: paidfreedroid
 Author: PaidFreeDroid
-Tags: ai summary, summarizer, tldr, gemini ai, key takeaways
+Tags: ai summary, gemini, tldr, article summary, post summary
 Requires at least: 6.0
-Tested up to: 7.1
+Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 1.1.7
+Stable tag: 1.1.8
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Boost reader engagement and dwell time with one-click AI Quick Read summaries and key takeaways powered by Google Gemini AI.
+100% Free AI Article Summaries & TL;DR Key Takeaways. Powered by Google Gemini's free API with zero monthly fees. Fast, lightweight, and Gutenberg-ready.
 
 == Description ==
 
@@ -47,6 +47,15 @@ In today's fast-paced digital world, readers have short attention spans. Providi
 
 == Frequently Asked Questions ==
 
+= How is this different from ChatGPT summarizers? =
+Unlike SaaS-based ChatGPT plugins that charge $15 to $25 per month or sell credit packs, PFD AI Quick Read connects directly to Google Gemini's official API using your own free API key. It delivers faster response times (Gemini 2.5 Flash), zero recurring subscription fees, and complete editorial control inside the Gutenberg block editor.
+
+= Can I review or edit summary bullet points before publishing? =
+Yes! The plugin adds a native Document Setting Panel directly into the Gutenberg post editor sidebar. You can generate summary points, edit the wording of any bullet, remove points, or regenerate takeaways before hitting publish.
+
+= Where do I get my free Gemini API key? =
+You can generate a free API key in 30 seconds from Google AI Studio (aistudio.google.com). Google provides a generous free tier of up to 15 requests per minute, which easily handles standard blog publishing schedules without ever needing a paid plan.
+
 = Is the Google Gemini API key free? =
 Yes! Google provides a generous free tier for Gemini that allows thousands of API requests per month at zero cost.
 
@@ -73,6 +82,12 @@ No. Only the public title and text of the article being summarized are sent to t
 4. The Post Editor sidebar metabox for one-click cache clearing and re-generation.
 
 == Changelog ==
+
+= 1.1.8 =
+* Enhancement: Added live interactive card theme preview in Settings dashboard.
+* Enhancement: Added quick-start setup guidance for newly activated sites.
+* Tweak: Streamlined documentation links and search keyword indexing.
+* Performance: Optimized milestone feedback workflow and admin notice lifecycle.
 
 = 1.1.7 =
 * Enhancement: Added admin feedback and support quick-action shortcut on the post editor screen.
