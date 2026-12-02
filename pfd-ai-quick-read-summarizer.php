@@ -3,7 +3,7 @@
  * Plugin Name:       PFD AI Quick Read Summarizer - Fast Article TL;DR, Key Takeaways & Post Summaries
  * Plugin URI:        https://wordpress.org/plugins/pfd-ai-quick-read-summarizer/
  * Description:       Instantly adds an interactive, high-engagement AI Quick Read / Key Takeaways box to posts and pages using Google Gemini AI. Boost dwell time and SEO.
- * Version:           1.1.8
+ * Version:           1.1.9
  * Requires at least: 6.0
  * Tested up to:      7.1
  * Requires PHP:      7.4
@@ -18,10 +18,24 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('PFD_AIAS_VERSION', '1.1.8');
+define('PFD_AIAS_VERSION', '1.1.9');
 define('PFD_AIAS_PLUGIN_DIR', plugin_dir_path(__FILE__));
 define('PFD_AIAS_PLUGIN_URL', plugin_dir_url(__FILE__));
 define('PFD_AIAS_CACHE_KEY', '_pfd_aias_summary_v1_raw');
+
+/**
+ * Map deprecated Gemini model identifiers to active supported equivalents.
+ */
+function pfd_aias_resolve_model($model) {
+    $model = trim((string) $model);
+    $legacy_map = [
+        ''                 => 'gemini-3.5-flash-lite',
+        'gemini-2.5-flash' => 'gemini-3.5-flash-lite',
+        'gemini-1.5-flash' => 'gemini-3.5-flash-lite',
+        'gemini-2.5-pro'   => 'gemini-3.8-flash',
+    ];
+    return $legacy_map[$model] ?? $model;
+}
 
 // === 1. REGISTER SETTINGS ===
 function pfd_aias_register_settings() {
@@ -32,7 +46,7 @@ function pfd_aias_register_settings() {
 
     register_setting('pfd_aias_settings_group', 'pfd_aias_model', [
         'sanitize_callback' => 'sanitize_text_field',
-        'default'           => 'gemini-2.5-flash',
+        'default'           => 'gemini-3.5-flash-lite',
     ]);
 
     register_setting('pfd_aias_settings_group', 'pfd_aias_custom_model', [
@@ -107,7 +121,7 @@ function pfd_aias_settings_page_html() {
     }
 
     $api_key          = get_option('pfd_aias_gemini_api_key', '');
-    $selected_model   = get_option('pfd_aias_model', 'gemini-2.5-flash');
+    $selected_model   = pfd_aias_resolve_model(get_option('pfd_aias_model', 'gemini-3.5-flash-lite'));
     $custom_model     = get_option('pfd_aias_custom_model', '');
     $theme_style      = get_option('pfd_aias_theme_style', 'auto');
     $accent_color     = get_option('pfd_aias_accent_color', '#6366f1');
@@ -154,13 +168,13 @@ function pfd_aias_settings_page_html() {
                                     <th scope="row"><label for="pfd_aias_model">AI Model</label></th>
                                     <td>
                                         <select id="pfd_aias_model" name="pfd_aias_model">
-                                            <option value="gemini-2.5-flash" <?php selected($selected_model, 'gemini-2.5-flash'); ?>>Gemini 2.5 Flash (Recommended - Fastest & High Quality)</option>
-                                            <option value="gemini-2.5-pro" <?php selected($selected_model, 'gemini-2.5-pro'); ?>>Gemini 2.5 Pro (Deepest Analysis)</option>
-                                            <option value="gemini-1.5-flash" <?php selected($selected_model, 'gemini-1.5-flash'); ?>>Gemini 1.5 Flash (Legacy High Quota)</option>
+                                            <option value="gemini-3.5-flash-lite" <?php selected($selected_model, 'gemini-3.5-flash-lite'); ?>>Gemini 3.5 Flash-Lite (Recommended - Free Tier &amp; Fastest)</option>
+                                            <option value="gemini-3.8-flash" <?php selected($selected_model, 'gemini-3.8-flash'); ?>>Gemini 3.8 Flash (Higher Reasoning - Free Tier)</option>
+                                            <option value="gemini-4-hydrogen" <?php selected($selected_model, 'gemini-4-hydrogen'); ?>>Gemini 4 Hydrogen (Paid Tier - Frontier Speed)</option>
                                             <option value="custom" <?php selected($selected_model, 'custom'); ?>>Custom Model Endpoint</option>
                                         </select>
                                         <div id="pfd_custom_model_wrapper" style="margin-top: 8px; <?php echo ($selected_model !== 'custom') ? 'display: none;' : ''; ?>">
-                                            <input type="text" name="pfd_aias_custom_model" value="<?php echo esc_attr($custom_model); ?>" class="regular-text" placeholder="e.g. gemini-3.0-flash" />
+                                            <input type="text" name="pfd_aias_custom_model" value="<?php echo esc_attr($custom_model); ?>" class="regular-text" placeholder="e.g. gemini-4-neon" />
                                             <p class="description">Enter the exact Gemini model identifier.</p>
                                         </div>
                                     </td>
@@ -243,7 +257,7 @@ function pfd_aias_settings_page_html() {
                                     <div id="pfd-preview-body" style="margin-top: 12px; padding-top: 12px; border-top: 1px solid #f1f5f9; display: block;">
                                         <div style="display: inline-block; font-size: 11px; font-weight: 700; text-transform: uppercase; padding: 2px 6px; border-radius: 4px; background: #f1f5f9; color: #475569; margin-bottom: 8px;">Key Takeaways</div>
                                         <ul style="margin: 0; padding-left: 20px; font-size: 13px; color: #334155; line-height: 1.6;">
-                                            <li><strong>Zero Latency:</strong> Summaries are synthesized once with Gemini 2.5 Flash and cached directly in post meta.</li>
+                                            <li><strong>Zero Latency:</strong> Summaries are synthesized once with Gemini 3.5 Flash-Lite and cached directly in post meta.</li>
                                             <li><strong>Gutenberg Sidebar:</strong> Editors can review, edit, or regenerate bullet points before publishing.</li>
                                             <li><strong>100% Free:</strong> Runs entirely on Google's generous free Gemini API tier with zero monthly fees.</li>
                                         </ul>
@@ -698,12 +712,13 @@ function pfd_aias_generate_summary_for_post($post_id, $custom_content = '', $cus
         return new WP_Error('empty_content', 'This post does not have enough text content to summarize. Please write at least 50 words.');
     }
 
-    // Model selection
-    $selected_model = get_option('pfd_aias_model', 'gemini-2.5-flash');
+    // Model selection (auto-migrates deprecated 1.5/2.5 identifiers)
+    $selected_model = get_option('pfd_aias_model', 'gemini-3.5-flash-lite');
     if ($selected_model === 'custom') {
-        $model_name = sanitize_text_field(get_option('pfd_aias_custom_model', 'gemini-2.5-flash'));
+        $raw_custom = sanitize_text_field(get_option('pfd_aias_custom_model', ''));
+        $model_name = !empty($raw_custom) ? pfd_aias_resolve_model($raw_custom) : 'gemini-3.5-flash-lite';
     } else {
-        $model_name = $selected_model;
+        $model_name = pfd_aias_resolve_model($selected_model);
     }
 
     // Length configuration
@@ -716,35 +731,21 @@ function pfd_aias_generate_summary_for_post($post_id, $custom_content = '', $cus
         $bullet_instruction = "3 to 5 clear, high-retention bullet points";
     }
 
-    $prompt = "You are an expert editorial summarizer. Summarize the key insights and takeaways of the article titled '{$post_title}' into {$bullet_instruction}.\n\n"
-            . "Rules:\n"
-            . "- Each bullet point must be a single, informative, stand-alone sentence.\n"
-            . "- Use double asterisks (**) to bold the key concepts or phrases within each bullet.\n"
-            . "- Start every line strictly with a hyphen (-).\n"
-            . "- Do NOT include any conversational filler, greeting, intro, or outro.\n\n"
-            . "Article Text:\n"
-            . "{$post_content}";
+    $system_instruction = "You are an expert editorial summarizer. Summarize the key insights and takeaways of the provided article into {$bullet_instruction}.\n\n"
+                        . "Rules:\n"
+                        . "- Each bullet point must be a single, informative, stand-alone sentence.\n"
+                        . "- Use double asterisks (**) to bold the key concepts or phrases within each bullet.\n"
+                        . "- Start every line strictly with a hyphen (-).\n"
+                        . "- Do NOT include any conversational filler, greeting, intro, or outro.";
 
-    $payload = [
-        'contents' => [
-            [
-                'parts' => [
-                    ['text' => $prompt]
-                ]
-            ]
-        ],
-        'generationConfig' => [
-            'temperature'     => 0.4,
-            'topK'            => 1,
-            'topP'            => 0.95,
-            'maxOutputTokens' => 2048,
-        ]
-    ];
+    $user_prompt = "Article Title: {$post_title}\n\nArticle Text:\n{$post_content}";
 
-    // Automatic fallback cascade: fallback to gemini-1.5-flash if needed
+    // Automatic fallback cascade across active free-tier Gemini 3.x models
     $models_to_try = [$model_name];
-    if ($model_name !== 'gemini-1.5-flash') {
-        $models_to_try[] = 'gemini-1.5-flash';
+    foreach (['gemini-3.5-flash-lite', 'gemini-3.8-flash'] as $fallback_model) {
+        if ($model_name !== $fallback_model) {
+            $models_to_try[] = $fallback_model;
+        }
     }
 
     $summary_text = null;
@@ -752,6 +753,30 @@ function pfd_aias_generate_summary_for_post($post_id, $custom_content = '', $cus
 
     foreach ($models_to_try as $active_model) {
         $api_url = 'https://generativelanguage.googleapis.com/v1beta/models/' . urlencode($active_model) . ':generateContent?key=' . $api_key;
+
+        $generation_config = ['maxOutputTokens' => 2048];
+        if (preg_match('/^gemini-(1|2)\./i', $active_model)) {
+            $generation_config['temperature'] = 0.4;
+            $generation_config['topK']        = 1;
+            $generation_config['topP']        = 0.95;
+        }
+
+        $payload = [
+            'systemInstruction' => [
+                'parts' => [
+                    ['text' => $system_instruction]
+                ]
+            ],
+            'contents' => [
+                [
+                    'role'  => 'user',
+                    'parts' => [
+                        ['text' => $user_prompt]
+                    ]
+                ]
+            ],
+            'generationConfig' => $generation_config,
+        ];
 
         $response = wp_remote_post($api_url, [
             'body'    => wp_json_encode($payload),

@@ -5,7 +5,7 @@ Tags: ai summary, gemini, tldr, article summary, post summary
 Requires at least: 6.0
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 1.1.8
+Stable tag: 1.1.9
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -28,7 +28,7 @@ In today's fast-paced digital world, readers have short attention spans. Providi
 ### Core Features
 
 * **⚡ One-Click Summaries:** Automatically condenses any post or page into 2-3, 3-5, or 5-7 bullet points.
-* **🤖 Powered by Google Gemini AI:** Choose between **Gemini 2.5 Flash** (recommended for blistering speed) or **Gemini 2.5 Pro** (for in-depth analytical reasoning).
+* **🤖 Powered by Google Gemini AI:** Choose between **Gemini 3.5 Flash-Lite** (recommended for blistering speed on the free tier), **Gemini 3.8 Flash** (for deeper reasoning), or **Gemini 4 Hydrogen**.
 * **🎨 5 Modern Design Themes:** Choose between Auto-Adaptive (theme-responsive), PFD Original Classic (#1A1A1A Obsidian & Neon Gradient Border), Light Card, Dark Obsidian, or Minimalist Inset.
 * **🎯 Flexible Display Placement:** Place automatically above post content, after the first paragraph, or manually via shortcode.
 * **🧩 Shortcode & Block Builder Support:** Embed anywhere using `[pfd_quick_read]` or `[pfd_ai_summarizer]`.
@@ -48,7 +48,7 @@ In today's fast-paced digital world, readers have short attention spans. Providi
 == Frequently Asked Questions ==
 
 = How is this different from ChatGPT summarizers? =
-Unlike SaaS-based ChatGPT plugins that charge $15 to $25 per month or sell credit packs, PFD AI Quick Read connects directly to Google Gemini's official API using your own free API key. It delivers faster response times (Gemini 2.5 Flash), zero recurring subscription fees, and complete editorial control inside the Gutenberg block editor.
+Unlike SaaS-based ChatGPT plugins that charge $15 to $25 per month or sell credit packs, PFD AI Quick Read connects directly to Google Gemini's official API using your own free API key. It delivers faster response times (Gemini 3.5 Flash-Lite), zero recurring subscription fees, and complete editorial control inside the Gutenberg block editor.
 
 = Can I review or edit summary bullet points before publishing? =
 Yes! The plugin adds a native Document Setting Panel directly into the Gutenberg post editor sidebar. You can generate summary points, edit the wording of any bullet, remove points, or regenerate takeaways before hitting publish.
@@ -82,6 +82,11 @@ No. Only the public title and text of the article being summarized are sent to t
 4. The Post Editor sidebar metabox for one-click cache clearing and re-generation.
 
 == Changelog ==
+
+= 1.1.9 =
+* Feature: Added support for Gemini 3.5 Flash-Lite (new default), Gemini 3.8 Flash, and Gemini 4 Hydrogen models.
+* Fix: Migrated deprecated Gemini 1.5 and 2.5 model endpoints and updated the automatic fallback cascade to active Free Tier models.
+* Enhancement: Updated API request payloads to use native system instructions and remove legacy sampling parameters for full Gemini 3.x and 4.x compatibility.
 
 = 1.1.8 =
 * Enhancement: Added live interactive card theme preview in Settings dashboard.
